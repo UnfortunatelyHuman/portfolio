@@ -1,0 +1,78 @@
+{
+  "theme": "Midnight",
+  "intro": {
+    "text": "I build apps for phones and the web. Based in London, Ontario, and open to software roles.",
+    "tagline": "Builds apps in London, Ontario",
+    "homeTitle": "Every app here has my code in it",
+    "homeText": "Android, iOS and the web. Keep scrolling to open them, or drag the phone to turn it around."
+  },
+  "featured": [
+    {
+      "name": "Chess Analyzer",
+      "short": "Chess",
+      "text": "Shows you where a chess game turned, why, and what to practise next.",
+      "points": "Stockfish grades every move, right in the browser\nYour own mistakes come back as puzzles\nInstalls on a phone and works offline",
+      "tools": "JavaScript, Stockfish, offline web app",
+      "link": "https://github.com/UnfortunatelyHuman/Chess_Analyzer",
+      "linkText": "View the code",
+      "icon": "img/icon-chess.png",
+      "phone": "img/chess-phone.jpg",
+      "desktop": "img/chess-desktop.jpg"
+    },
+    {
+      "name": "PhonéFr",
+      "short": "PhonéFr",
+      "text": "Teaches French from the first hello towards the TEF and TCF Canada exams.",
+      "points": "A drawn mouth moves in time with each recorded word\nSpaced repetition decides what to review each day\nLessons work offline and sync when you sign in",
+      "tools": "React, TypeScript, Firebase",
+      "link": "https://phonefr.vercel.app",
+      "linkText": "Open the app",
+      "icon": "img/icon-phonefr.png",
+      "phone": "img/phonefr-phone.jpg",
+      "desktop": "img/phonefr-desktop.jpg"
+    },
+    {
+      "name": "PR Language Prep",
+      "short": "PR Prep",
+      "text": "Practice for the CELPIP and TCF Canada tests, on the web and as a native Android app.",
+      "points": "Timed reading, listening, writing and speaking\nAI feedback on writing and speaking\nRebuilt for Android in Kotlin with Jetpack Compose",
+      "tools": "Next.js, TypeScript, PostgreSQL, Kotlin",
+      "link": "",
+      "linkText": "",
+      "icon": "img/icon-prep.png",
+      "phone": "img/prep-phone.jpg",
+      "desktop": "img/prep-desktop.jpg"
+    }
+  ],
+  "apps": [
+    { "name": "WeatherCast", "short": "Weather", "text": "Live iOS weather, built in Swift with two teammates", "link": "https://github.com/UnfortunatelyHuman/WeatherCast", "icon": "img/icon-weathercast.png" },
+    { "name": "ToDoList", "short": "To do", "text": "An iOS task list in SwiftUI with Firebase sign-in", "link": "https://github.com/UnfortunatelyHuman/TodoList_swiftUI", "icon": "img/icon-todo.png" },
+    { "name": "Hangmoji", "short": "Hangmoji", "text": "Hangman for iOS where emoji are the clues", "link": "https://github.com/UnfortunatelyHuman/Hangmoji", "icon": "img/icon-hangmoji.png" },
+    { "name": "MemoRise", "short": "Notes", "text": "Notes that save offline and sync through Firebase", "link": "https://github.com/UnfortunatelyHuman/MemoRise", "icon": "img/icon-memorise.png" },
+    { "name": "Enjoyee", "short": "Enjoyee", "text": "Short videos for Android, with editing built in", "link": "", "icon": "img/icon-enjoyee.png" }
+  ],
+  "experience": [
+    { "title": "Web Developer", "place": "Universal Technolabs, remote", "dates": "May 2024 to June 2025", "text": "Web apps in Next.js, React and TypeScript, with REST APIs in PHP and PostgreSQL.\nShared components in Material UI, with state in Redux.\nDeployment with Docker." },
+    { "title": "Web Developer Intern", "place": "Universal Technolabs, remote", "dates": "January to April 2024", "text": "Backend APIs and fixes in PHP and CodeIgniter." }
+  ],
+  "education": [
+    { "title": "Mobile Application Development", "place": "Fanshawe College, London, Ontario", "dates": "2023 to 2024", "text": "Postgraduate certificate, GPA 4.06 of 4.2" },
+    { "title": "Bachelor of Computer Applications", "place": "Gujarat University, Ahmedabad, India", "dates": "2018 to 2021", "text": "GPA 8.12 of 10" }
+  ],
+  "awards": [
+    { "title": "President’s Honour Roll", "place": "Fanshawe College", "dates": "April 2024", "text": "" },
+    { "title": "Distinction", "place": "Gujarat University", "dates": "January 2022", "text": "" }
+  ],
+  "skills": [
+    { "title": "Languages", "items": "TypeScript, JavaScript, Kotlin, Swift, Java, PHP, C#" },
+    { "title": "Apps and web", "items": "React, Next.js, Jetpack Compose, SwiftUI, Redux, Material UI" },
+    { "title": "Data and tools", "items": "PostgreSQL, MySQL, Firebase, Docker, Git, Postman, Jira" }
+  ],
+  "contact": {
+    "title": "Have a role or a project? Write to me.",
+    "email": "dhruv792000patel@gmail.com",
+    "linkedin": "https://www.linkedin.com/in/dpatel07/",
+    "github": "https://github.com/UnfortunatelyHuman",
+    "resume": "Dhruv_Resume.pdf"
+  }
+}
