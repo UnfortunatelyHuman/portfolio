@@ -11,18 +11,23 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 // ---------- header ----------
 const header = $('header'), now = $('.now'), sheet = $('.sheet'), named = $$('[data-n]');
+let marks = [], cover = [0, 0], shown = -1;       // where each section starts, and the experience page's top and bottom
 function paintHeader() {
-  let k = 0;
-  named.forEach((x, i) => { if (x.getBoundingClientRect().top <= innerHeight * .45) k = i; });
-  const box = sheet.getBoundingClientRect(), sheeted = box.top < 40 && box.bottom > 40;
-  header.classList.toggle('sheeted', sheeted);
-  header.classList.toggle('on', k > 0);
-  if (now.textContent !== named[k].dataset.n) now.textContent = named[k].dataset.n;
+  const y = scrollY, k = Math.max(0, marks.findLastIndex(top => top - y <= innerHeight * .45));
+  header.classList.toggle('sheeted', cover[0] - y < 40 && cover[1] - y > 40);
+  if (k === shown) return;
+  shown = k; now.textContent = named[k].dataset.n; header.classList.toggle('on', k > 0);
+}
+// Measured when something changes size, never while scrolling, which has to stay quick.
+function measure() {
+  marks = named.map(x => x.offsetTop); cover = [sheet.offsetTop, sheet.offsetTop + sheet.offsetHeight]; shown = -1;
+  paintHeader();
 }
 addEventListener('scroll', paintHeader, { passive: true });
-addEventListener('resize', paintHeader);
-document.addEventListener('content', paintHeader);
-paintHeader();
+addEventListener('resize', measure);
+document.addEventListener('content', measure);
+new ResizeObserver(measure).observe($('main'));
+measure();
 
 // ---------- 3D stage ----------
 // Without WebGL, or on a very short screen, the plain page stays as it is.
@@ -38,8 +43,8 @@ begin();
 async function start() {
   root.classList.add('gl');
   const T = await import('./vendor/three.min.js');
-  const { SCREEN, FRONT, makeLetter, makeIcon, makePhone, makeWindow } = await import('./models.js');
-  const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  const { SCREEN, FRONT, makeLetter, makeIcon, makePhone, makeWindow, makeBackdrop } = await import('./models.js');
+  const renderer = new T.WebGLRenderer({ canvas, alpha: false, antialias: true, powerPreference: 'high-performance' });
   const anchor = location.hash;
   if (anchor.length > 1) document.getElementById(anchor.slice(1))?.scrollIntoView();
 
@@ -51,17 +56,22 @@ async function start() {
 
   // ---------- pictures ----------
   let wake = () => {};
-  const loader = new T.TextureLoader(), pics = {};
+  const pics = {};
+  // Pictures are unpacked in the background and handed to the graphics chip at once, not when they are first seen.
   const pic = (src, srgb, then) => pics[src] ??= (() => {
-    const t = loader.load(src, () => { then?.(t.image); wake(); });
-    t.anisotropy = 8; if (srgb) t.colorSpace = T.SRGBColorSpace;
+    const t = new T.Texture(), img = new Image();
+    t.anisotropy = 4; t.flipY = false; if (srgb) t.colorSpace = T.SRGBColorSpace;
+    img.src = src;
+    img.decode().then(() => createImageBitmap(img)).then(bitmap => {
+      t.image = bitmap; t.needsUpdate = true; renderer.initTexture(t); then?.(bitmap); wake();
+    }).catch(() => console.warn('This picture could not be shown:', src.slice(0, 80)));
     return t;
   })();
 
   const drawn = paint => {
     const c = document.createElement('canvas'); c.width = 780; c.height = 1688;
-    const t = new T.CanvasTexture(c); t.anisotropy = 8;
-    t.redraw = () => { const g = c.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 390, 844); paint(g); t.needsUpdate = true; };
+    const t = new T.CanvasTexture(c); t.anisotropy = 4; t.flipY = false;
+    t.redraw = () => { const g = c.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 390, 844); paint(g); t.needsUpdate = true; renderer.initTexture(t); };
     return t;
   };
   const text = (g, s, x, y, size, weight = 800, color = '#fff', align = 'center', family = 'Gabarito') => {
@@ -105,7 +115,8 @@ async function start() {
 
   // ---------- cast ----------
   const phone = makePhone(), win = makeWindow();
-  scene.add(phone.group, win.group);
+  const back = makeBackdrop();
+  scene.add(back.mesh, phone.group, win.group);
   phone.group.rotation.order = 'YXZ';
   const screen = phone.screen.material.uniforms, wide_ = win.view.material.uniforms;
   screen.a.value = screen.b.value = homeScreen;
@@ -136,15 +147,19 @@ async function start() {
   let slots = [];
 
   // ---------- layout, in pixels ----------
-  let W, H, tall, poses, name0, name6, tops, steps = $$('.step'), copies = $$('.step .copy');
+  let W, H, full, tall, poses, name0, name6, tops, seats = [];
+  const steps = $$('.step'), pin = $('.pin'), copies = $$('.step .copy').map(box => ({ box, shown: -1, shift: 0 }));
+  let ratio = Math.min(devicePixelRatio, 2);
   function layout() {
-    W = canvas.clientWidth; H = innerHeight; tall = W <= 820;
-    const lvh = canvas.clientHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, W > 820 ? 2 : 2.25)); renderer.setSize(W, lvh, false);
-    camera.aspect = W / lvh;
-    // Far enough back that one unit is one pixel. The middle of the stage is the middle of the visible part.
-    camera.position.z = lvh / 2 / Math.tan(camera.fov * Math.PI / 360);
-    camera.setViewOffset(W, lvh, 0, (H - lvh) / 2, W, lvh); camera.updateProjectionMatrix();
+    if (!root.classList.contains('gl')) return;
+    // H is the part that always shows, also while the browser's address bar is out. The stage is as tall as the screen
+    // without that bar.
+    W = canvas.clientWidth; H = pin.clientHeight; full = canvas.clientHeight; tall = W <= 820;
+    renderer.setPixelRatio(ratio); renderer.setSize(W, full, false);
+    camera.aspect = W / full;
+    // Far enough back that one unit is one pixel. The middle of the stage is the middle of the part that always shows.
+    camera.position.z = full / 2 / Math.tan(camera.fov * Math.PI / 360);
+    camera.setViewOffset(W, full, 0, (full - H) / 2, W, full); camera.updateProjectionMatrix();
     const w = Math.min(W, 1560), L = (W - w) / 2, X = f => L + w * f;
     if (!tall) {
       const E = Math.min(w * .222, H * .335), left = X(0) + Math.min(70, Math.max(20, W * .045)) - .04 * E;
@@ -167,7 +182,7 @@ async function start() {
       const F = (W - pad * 2) / (words[0] + words[1] + .2) * 1.01, foot = H - 26 - F * .34;
       name6 = { E: F, at: [[pad - .04 * F + words[0] * F / 2, foot], [pad - .04 * F + (words[0] + .2) * F + words[1] * F / 2, foot]] };
       // The phone gets whatever height the text underneath leaves free.
-      const free = k => copies[k].getBoundingClientRect().height, room = (k, most) => Math.min(most, H - free(k) - Math.max(22, H * .035) - 100);
+      const free = k => copies[k].box.offsetHeight, room = (k, most) => Math.min(most, H - free(k) - Math.max(22, H * .035) - 100);
       const home = room(1, H * .59), rest = room(5, H * .42), below = 96 + free(6) + 16, last = Math.min(H * .6, W * 1.1, foot - F * .34 - 22 - below);
       root.style.setProperty('--under-name', `${88 + E * 1.86}px`);
       const start = 88 + E * 1.86 + free(0) + 30, first = Math.min(H * .72, W * 1.3);
@@ -181,16 +196,20 @@ async function start() {
         { x: W * .5, y: below + last / 2, h: last, rx: .05, ry: -.35, rz: -.06 }
       ];
     }
+    paint(); seat(); wake();
+  }
+  // Where the sections start, and where the five small icons go in their list.
+  function seat() {
     tops = steps.map(x => x.offsetTop);
-    paint(); wake();
+    seats = slots.map(x => { const r = x.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 - copies[5].shift, size: r.width }; });
   }
   const HOLD = k => k ? tops[k] + steps[k].offsetHeight - H : 0;     // where section k lets go
 
   // ---------- colours ----------
-  const base = $('#base'), flood = $('#flood');
+  const raw = hex => new T.Color(hex).convertLinearToSRGB();
   let colors;
   function paint() {
-    colors = palette.sections;
+    colors = palette.sections.map(raw);
     tileInk.set(palette.deep); nameInk.set(palette.accent);
     letters.forEach((l, i) => l.tile.material.color.set(palette.tiles[TILE_ORDER[i]]));
     phone.glass.color.set(palette.back); phone.ink.color.set(palette.accent); win.frame.color.set(palette.deep);
@@ -210,7 +229,7 @@ async function start() {
 
   function place(y, t, dt) {
     // Where are we?
-    const sheetTop = sheet.offsetTop, last = tops.length - 1, ending = y >= sheetTop - 1;
+    const sheetTop = cover[0], last = tops.length - 1, ending = y >= sheetTop - 1;
     let k = 0, p = 0;
     if (ending) k = last;
     else {
@@ -219,9 +238,8 @@ async function start() {
     }
     if (calm.matches) { p = Math.round(p); if (p) { k++; p = 0; } }
     const s = k + p, e = ease(p), P = poses[k], N = poses[Math.min(k + 1, last)];
-    const out = ending ? calm.matches ? 1 : clamp((y - tops[last] + H * .5) / H) : 0;   // letters leaving the phone at the end
-    const below = ending ? Math.max(0, tops[last] - y) : 0;        // the last screen slides in together with its text
-    const intro = calm.matches ? 1 : clamp((t - born) / 1500);
+    const out = ending ? calm.matches ? 1 : clamp((y - tops[last] + H * .7) / (H * .75)) : 0;   // letters leaving the phone at the end
+    const atEnd = y >= tops[last] - 2, intro = calm.matches ? 1 : clamp((t - born) / 1500);
 
     // Phone
     const pose = {}; for (const c of lerpK) pose[c] = mix(P[c], N[c], e);
@@ -230,9 +248,9 @@ async function start() {
     if (k === 2) ry -= turn * Math.PI * 2;                    // one full turn between the first two apps
     if (k === 3) { rx += turn * Math.PI * 2; }                // and a flip, end over end, before the third
     if (k === 0) { ry += Math.sin(p * Math.PI) * .5; }
-    const up = 1 - Math.pow(1 - intro, 4), bob = calm.matches ? 0 : Math.sin(t / 1100) * (s < .5 || ending ? 1 : 0);
+    const up = 1 - Math.pow(1 - intro, 4), bob = calm.matches ? 0 : Math.sin(t / 1100) * (s < .5 || atEnd ? 1 : 0);
     phone.group.scale.setScalar(pose.h / 870);
-    px(phone.group.position, pose.x, pose.y + below + (1 - up) * H * .9 + bob * 7, k > 1 && k < 5 ? 70 * (k === 4 ? 1 - e : 1) : k === 1 ? 70 * e : 0);
+    px(phone.group.position, pose.x, pose.y + (1 - up) * H * .9 + bob * 7, k > 1 && k < 5 ? 70 * (k === 4 ? 1 - e : 1) : k === 1 ? 70 * e : 0);
     phone.group.rotation.set(rx + tiltY * .1, ry + tiltX * .16 + spin - (1 - up) * 3.2 + bob * .025, rz);
     phone.group.updateMatrixWorld();
 
@@ -247,25 +265,25 @@ async function start() {
     screen.from.value.set(dock[icon].slot.x, SCREEN.h - dock[icon].slot.y);
 
     // Icons sit on the home screen and sink away while an app is open.
-    const seat = ending ? 0 : k === 0 ? 1 : k === 1 ? 1 - clamp(p / .16) : k === 4 ? clamp((p - .68) / .2) : k === 5 ? 1 : 0;
+    const seated = ending ? 0 : k === 0 ? 1 : k === 1 ? 1 - clamp(p / .16) : k === 4 ? clamp((p - .68) / .2) : k === 5 ? 1 : 0;
     const settle = (g, slot, amount, lift = 0) => {
       g.visible = amount > .001; if (!g.visible) return;
       onPhone(g.position, slot, lift); g.quaternion.copy(phone.group.quaternion);
       g.scale.set(1, 1, Math.max(.05, amount)).multiplyScalar(slot.size * phone.group.scale.x * (slot.big ? 1 : .4 + .6 * amount));
     };
-    dock.forEach(g => settle(g, g.slot, seat));
+    dock.forEach(g => settle(g, g.slot, seated));
     // The five other apps leave the phone and land in the list.
     others.forEach((g, i) => {
       const f = k === 4 ? ease(clamp((p - .74 - i * .025) / .16)) : k === 5 ? 1 : 0;
-      settle(g, g.slot, slots[i] ? seat : 0);
+      const r = seats[i];
+      settle(g, g.slot, r ? seated : 0);
       if (!g.visible || !f) return;
-      const r = slots[i].getBoundingClientRect();
-      px(b, r.left + r.width / 2, r.top + r.height / 2, 0);
+      px(b, r.x, r.y + copies[5].shift, 0);
       const arc = Math.sin(f * Math.PI);
       g.position.lerp(b, f); g.position.z += arc * 160;
       q1.setFromEuler(eul.set(.08, tall ? -.2 : -.32, 0)); g.quaternion.slerp(q1, f);
       g.rotateY(arc * -1.2);
-      g.scale.setScalar(mix(g.scale.x, r.width * .92, f)); 
+      g.scale.setScalar(mix(g.scale.x, r.size * .92, f));
     });
 
     // The computer window slides out from behind the phone.
@@ -285,10 +303,10 @@ async function start() {
       // 0 is part of the name, 1 is an icon on the phone
       const f = ending ? 1 - clamp((out - .04 - lag) / .56) : k === 0 ? clamp((p - .03 - lag) / .76) : 1;
       const g = l.group, fe = ease(f);
-      if (f >= 1 && !ending) settle(g, l.slot, seat);
+      if (f >= 1 && !ending) settle(g, l.slot, seated);
       else {
         g.visible = f < 1;
-        px(a, at[0] + l.dx * n.E, at[1] + below - (l.centre.y - .34) * n.E);
+        px(a, at[0] + l.dx * n.E, at[1] - (l.centre.y - .34) * n.E);
         onPhone(b, l.slot, 0);
         g.position.lerpVectors(a, b, fe); g.position.z += Math.sin(fe * Math.PI) * 130;
         g.quaternion.identity().slerp(phone.group.quaternion, fe);
@@ -303,26 +321,37 @@ async function start() {
     });
 
     // The next colour floods out from behind the phone.
-    base.style.background = colors[k];
-    const r = ease(clamp((p - .2) / .55));
-    flood.style.visibility = r ? 'visible' : 'hidden';
-    if (r) { flood.style.background = colors[k + 1]; flood.style.clipPath = `circle(${r * Math.hypot(W, H) * 1.02}px at ${pose.x}px ${pose.y}px)`; }
+    const r = ease(clamp((p - .2) / .55)), u = back.uniforms;
+    u.c0.value = colors[k]; u.c1.value = colors[Math.min(k + 1, last)];
+    u.mid.value.set(pose.x * ratio, (full - pose.y) * ratio);
+    u.r.value = r ? r * Math.hypot(W, full) * 1.02 * ratio : -9;
 
+    // The words stand still beside the phone and fade on the same clock, so the two can't drift apart.
     copies.forEach((c, i) => {
-      const d = s - i, o = i === last ? 1 : ending ? 0 : clamp(1 - Math.abs(d) / (d > 0 ? .24 : .26));
-      c.style.opacity = o; c.style.visibility = o ? 'visible' : 'hidden';
+      const d = s - i, o = i === last ? +ending : ending ? 0 : clamp(1 - Math.abs(d) / (d > 0 ? .24 : .26));
+      if (o === c.shown && (!o || o === 1)) return;
+      if (o) c.shift = i === last ? 0 : -d * (tall ? 40 : 160);
+      c.shown = o; c.box.style.opacity = o; c.box.style.visibility = o ? 'visible' : 'hidden';
+      c.box.style.transform = `translateY(${c.shift.toFixed(2)}px)`;
     });
-    return s < .9 || ending;
+    return { lively: !calm.matches && (s < .9 || atEnd), at: `${s} ${out}` };
   }
 
   // ---------- run ----------
-  let raf = 0, before = 0, busy = 0;
-  wake = () => { busy = performance.now() + 700; if (!raf && !document.hidden) raf = requestAnimationFrame(frame); };
+  let raf = 0, before = 0, busy = 0, last = '', frames = 0, spent = 0;
+  wake = (changed = true) => { if (changed) last = ''; busy = performance.now() + 700; if (!raf && !document.hidden) raf = requestAnimationFrame(frame); };
+  // A device that can't keep up gets fewer pixels, down to one for each point of the page.
+  function pace(gap) {
+    if (gap > 250 || (spent += gap, ++frames < 45)) return;
+    if (spent / frames > 21 && ratio > 1) { ratio = Math.max(1, ratio * .8); renderer.setPixelRatio(ratio); renderer.setSize(W, full, false); last = ''; }
+    frames = spent = 0;
+  }
   function frame(t) {
     raf = 0;
     if (!root.classList.contains('gl')) return;
+    pace(t - before);
     const dt = Math.min(.05, (t - before) / 1000 || .016); before = t;
-    const target = scrollY, k = calm.matches || Math.abs(target - y) > H * 6 ? 1 : 1 - Math.exp(-dt * 11);
+    const target = scrollY, k = calm.matches || Math.abs(target - y) > H * 6 ? 1 : 1 - Math.exp(-dt * (tall ? 16 : 11));
     y = Math.abs(target - y) < .3 ? target : mix(y, target, k);
     const m = 1 - Math.exp(-dt * 6);
     tiltX = mix(tiltX, aimX, m); tiltY = mix(tiltY, aimY, m);
@@ -331,15 +360,16 @@ async function start() {
       spinV += ((rest - spin) * 30 - spinV * 11) * dt; spin += spinV * dt;
       if (Math.abs(spinV) < .02 && Math.abs(rest - spin) < .004) { spin = 0; spinV = 0; rest = 0; }
     }
-    const lively = place(y, t, dt);
-    // Nothing to draw while the experience page covers the stage.
-    const box = sheet.getBoundingClientRect(), covered = box.top <= 0 && box.bottom >= innerHeight;
-    if (!covered) renderer.render(scene, camera);
+    const { lively, at } = place(y, t, dt);
+    // Nothing to draw while the experience page covers the stage, or while nothing on the stage has moved.
+    const covered = cover[0] <= scrollY && cover[1] >= scrollY + innerHeight;
+    const next = lively ? `${t}` : `${at} ${spin} ${tiltX.toFixed(3)} ${tiltY.toFixed(3)}`;
+    if (!covered && next !== last) { renderer.render(scene, camera); last = next; }
     root.classList.add('ready');
-    const more = y !== target || held || spin || t < busy || (lively && !calm.matches && !covered);
+    const more = y !== target || held || spin || t < busy || (lively && !covered);
     if (more && !document.hidden) raf = requestAnimationFrame(frame);
   }
-  addEventListener('scroll', () => wake(), { passive: true });
+  addEventListener('scroll', () => wake(false), { passive: true });
   document.addEventListener('visibilitychange', () => wake());
   let lastW = innerWidth, lastH = innerHeight;
   addEventListener('resize', () => {
@@ -380,13 +410,16 @@ async function start() {
       const d = (e.clientX - px0) / 130, dt = Math.max(8, e.timeStamp - t0) / 1000;
       spin += d; spinV = clamp(mix(spinV, d / dt, .5), -14, 14); px0 = e.clientX; t0 = e.timeStamp;
     } else if (e.pointerType === 'mouse') body('grab', overPhone(e));
-    wake();
+    wake(false);
   }, { passive: true });
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) addEventListener(n, release);
   const body = (c, on) => document.body.classList.toggle(c, on);
 
   canvas.addEventListener('webglcontextlost', () => root.classList.remove('gl', 'ready'));
-  layout(); y = scrollY; born = performance.now(); wake();
+  layout(); y = scrollY;
+  // Draw everything once before the stage is shown, so that nothing has to be prepared in the middle of a scroll.
+  scene.traverse(o => { o.visible = true; }); renderer.render(scene, camera);
+  born = performance.now(); wake();
   document.fonts.ready.then(layout);
-  new ResizeObserver(() => { tops = steps.map(x => x.offsetTop); wake(); }).observe(sheet);
+  new ResizeObserver(() => { seat(); wake(); }).observe(sheet);
 }

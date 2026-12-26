@@ -89,20 +89,22 @@ dialog h2{font-size:34px}
 h1{--e:min(22.2vw,346px,33.5vh);font-size:var(--e);line-height:.84;letter-spacing:-.022em;font-kerning:none;font-weight:900;margin:0 0 .22em -.04em}
 h1 span{display:block}
 .still{margin-top:40px;border-radius:16px;border:4px solid var(--ink)}
-#stage,#base,#flood{display:none}
+#stage{display:none}
 
 /* with 3D: the stage stays put and the sections drive it */
-.gl #stage,.gl #base,.gl #flood{display:block;position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;pointer-events:none}
-.gl #stage{z-index:1}
+.gl #stage{display:block;visibility:hidden;position:fixed;z-index:1;left:0;top:0;width:100%;height:100vh;height:100lvh;pointer-events:none}
+.gl.ready #stage{visibility:visible}
 .gl .step{position:relative;z-index:2;height:165vh;background:none}
-.gl .hero{height:185vh}.gl .home{height:140vh}.gl .more{height:240vh}.gl .contact{height:170vh}
-.gl .pin{position:sticky;top:0;height:100vh;height:100svh;padding:84px 0 5vh;display:flex;align-items:center}
+.gl .hero{height:185vh}.gl .home{height:140vh}.gl .more{height:240vh}.gl .contact{height:125vh}
+/* the words stand still too: page.js fades each screen in and out as you scroll */
+.gl .pin{position:fixed;inset:0 var(--side,0px) auto 0;height:100vh;height:100svh;padding:84px 0 5vh;display:flex;align-items:center;pointer-events:none}
 .gl .still,.gl .slot img{display:none}
 /* page.js draws the name in the same place, then this one steps back for screen readers only */
 .gl h1{position:absolute;top:calc(13vh - .08em);margin-bottom:0}
 .gl.ready h1{opacity:0;pointer-events:none}
 html:not(.gl) .copy{opacity:1!important;visibility:visible!important}
-.gl .copy{width:40%;will-change:opacity}
+.gl .copy{width:40%;opacity:0;visibility:hidden;pointer-events:auto;will-change:opacity,transform}
+.gl .hero .copy{opacity:1;visibility:visible}
 .gl .hero .pin{align-items:flex-end;padding-bottom:7vh}
 .gl .hero .copy{width:38%}
 .gl .home .copy{width:42%}
