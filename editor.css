@@ -43,7 +43,7 @@
  .editing:has(.editor:not(.aside,[hidden])){--side:460px}
  .editing body{padding-right:var(--side,0px)}
  .editing header{right:var(--side,0px)}
- .editing :is(#stage,#base,#flood){width:calc(100% - var(--side,0px))!important}
+ .editing #stage{width:calc(100% - var(--side,0px))!important}
 }
 @media(max-width:900px){
  .editor{width:100vw}

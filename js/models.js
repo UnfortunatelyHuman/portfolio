@@ -15,15 +15,15 @@ const roundRect = (w, h, r) => {
   s.lineTo(-x, -y + r); s.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5);
   return s;
 };
-const slab = (w, h, r, d, bevel) => {
-  const g = new T.ExtrudeGeometry(roundRect(w - bevel * 2, h - bevel * 2, r - bevel), { depth: d - bevel * 2, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 5, curveSegments: 20 });
+const slab = (w, h, r, d, bevel, round = 5) => {
+  const g = new T.ExtrudeGeometry(roundRect(w - bevel * 2, h - bevel * 2, r - bevel), { depth: d - bevel * 2, bevelSize: bevel, bevelThickness: bevel, bevelSegments: round, curveSegments: round * 4 });
   g.translate(0, 0, -d / 2 + bevel);
   return g;
 };
-// A flat rounded face whose picture fills it edge to edge.
+// A flat rounded face whose picture fills it edge to edge. Picture rows are counted from the top.
 const face = (w, h, r) => {
   const g = new T.ShapeGeometry(roundRect(w, h, r), 20), p = g.attributes.position, uv = g.attributes.uv;
-  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / w + .5, p.getY(i) / h + .5);
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / w + .5, .5 - p.getY(i) / h);
   return g;
 };
 const std = (color, roughness = .45, metalness = 0) => new T.MeshStandardMaterial({ color, roughness, metalness });
@@ -46,7 +46,7 @@ const outline = ch => {
   return s;
 };
 const centre = ch => { const [a, b, c, d] = glyphs[ch].box; return { x: (a + c) / 2000, y: (b + d) / 2000 }; };
-const TILE = slab(1, 1, .27, .17, .045);
+const TILE = slab(1, 1, .27, .17, .045, 3);      // small on screen, and there are eighteen of them
 
 export function makeLetter(ch, tileColor) {
   const c = centre(ch), g = new T.ShapeGeometry(outline(ch), 16);
@@ -76,12 +76,12 @@ export function makeScreen(w, h, r, hole) {
     fragmentShader: `uniform sampler2D a, b; uniform float open, hole, gloss; uniform vec2 from, size; varying vec2 u; varying vec3 n, e;
       float box(vec2 p, vec2 s, float r){ vec2 q = abs(p) - s + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
       void main(){
-        vec2 p = u * size;
+        vec2 p = vec2(u.x, 1. - u.y) * size;
         vec3 c = texture2D(a, u).rgb * (1. - .35 * open);
         if (open > 0.) {
           vec2 mid = mix(from, size * .5, open), half_ = mix(vec2(33.), size * .5 + 2., open);
           float zoom = half_.x * 2. / size.x;
-          vec2 q = vec2((p.x - mid.x) / (half_.x * 2.) + .5, 1. - (mid.y + half_.y - p.y) / (zoom * size.y));
+          vec2 q = vec2((p.x - mid.x) / (half_.x * 2.) + .5, (mid.y + half_.y - p.y) / (zoom * size.y));
           float inside = smoothstep(.8, -.8, box(p - mid, half_, mix(17., 54., open)));
           c = mix(c, texture2D(b, clamp(q, 0., 1.)).rgb, inside * smoothstep(0., .12, open));
         }
@@ -94,6 +94,18 @@ export function makeScreen(w, h, r, hole) {
       }`
   });
   return new T.Mesh(face(w, h, r), m);
+}
+
+// The colour behind everything, with the next colour growing as a circle from the phone.
+export function makeBackdrop() {
+  const uniforms = { c0: { value: new T.Color() }, c1: { value: new T.Color() }, mid: { value: new T.Vector2() }, r: { value: -9 } };
+  const mesh = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
+    uniforms, depthTest: false, depthWrite: false,
+    vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader: 'uniform vec3 c0, c1; uniform vec2 mid; uniform float r; void main(){ gl_FragColor = vec4(mix(c1, c0, smoothstep(r - .7, r + .7, distance(gl_FragCoord.xy, mid))), 1.); }'
+  }));
+  mesh.renderOrder = -1; mesh.frustumCulled = false;
+  return { mesh, uniforms };
 }
 
 // ---------- phone ----------
