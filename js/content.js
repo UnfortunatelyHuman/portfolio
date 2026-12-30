@@ -8,9 +8,13 @@ const link = (url, text, cls = '', label = '') => /^https:\/\//.test(url || '') 
 const code = url => /^https:\/\/(github|gitlab)\.com\//.test(url || '');
 const list = s => `<ul>${lines(s).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
 
+// A file of this site, like img/chess.png. Never another address.
+const own = path => /^[\w-][\w./-]*$/.test(path || '') && !path.includes('..');
+
 // Pictures saved a moment ago are not on the site yet, so the editor lends them here until the next visit.
 export const fresh = {};
-export const see = path => fresh[path] || path;
+// Only pictures on this site, or ones just picked in the editor.
+export const see = path => fresh[path] || (/^data:image\/(png|jpeg);base64,/.test(path) || own(path) ? path : '');
 
 // An app without an icon gets one with its first letter, in the colours of the theme.
 export function iconOf(app) {
@@ -46,7 +50,7 @@ export function render(next) {
   const entry = x => `<article><p class="when">${esc(x.dates)}</p><div><h3>${esc(x.title)}</h3><p class="at">${esc(x.place)}</p>${lines(x.text).length > 1 ? list(x.text) : x.text?.trim() ? `<p>${esc(x.text)}</p>` : ''}</div></article>`;
   const part = (id, title, items, each) => items.length ? `<div class="part" id="${id}"><h2>${title}</h2>${items.map(each).join('')}</div>` : '';
   $('#c-about').innerHTML = part('experience', 'Experience', content.experience, entry)
-    + (c.resume ? `<div class="btns"><a class="btn" href="${esc(c.resume)}" download>Download my resume</a></div>` : '')
+    + (own(c.resume) || /^data:application\/pdf;base64,/.test(c.resume) ? `<div class="btns"><a class="btn" href="${esc(c.resume)}" download>Download my resume</a></div>` : '')
     + part('education', 'Education', content.education, entry)
     + part('awards', 'Awards', content.awards, entry)
     + part('skills', 'What I work with', content.skills, x => `<article><p class="when">${esc(x.title)}</p><p class="big">${esc(x.items)}</p></article>`);
@@ -58,6 +62,9 @@ export function render(next) {
 // The last theme is put on first, so that a return visit doesn't flash another colour.
 try { const t = JSON.parse(localStorage.getItem('last-theme')); if (t) paletteOf(t).sections.forEach((x, i) => document.documentElement.style.setProperty(`--s${i}`, x)); } catch {}
 export const ready = fetch('content.json', { cache: 'no-cache' }).then(r => r.json()).then(render);
+
+// Older versions of the editor kept the GitHub key in the browser. Clear it wherever it is still found.
+for (const box of ['localStorage', 'sessionStorage']) try { window[box].removeItem('portfolio-key'); } catch {}
 
 // ---------- the message box ----------
 const box = $('#write'), form = $('form', box), said = $('.said', box);

@@ -50,4 +50,5 @@ export function mixTheme(main, accent) {
     wall: [dark(0, .17), dark(0, .37), tone(.74), dark(0, .1)], tiles: [bright, tone(.93), tone(.7), '#ffffff', toHex((ah + 22) % 360, as, .8)], back: at(0, .4)
   };
 }
-export const paletteOf = theme => theme?.main && theme?.accent ? mixTheme(theme.main, theme.accent) : palettes[theme] || palettes.Midnight;
+const hex = x => /^#[0-9a-f]{6}$/i.test(x);
+export const paletteOf = theme => hex(theme?.main) && hex(theme?.accent) ? mixTheme(theme.main, theme.accent) : palettes[theme] || palettes.Midnight;
