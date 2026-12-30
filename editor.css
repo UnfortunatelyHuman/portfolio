@@ -31,8 +31,6 @@
 .editor .key{max-height:62%;overflow-y:auto;padding:18px 20px;border-top:1.5px solid color-mix(in srgb,var(--ink) 18%,transparent);background:color-mix(in srgb,var(--ink) 7%,var(--sheet))}
 .editor .key ol{margin:10px 0;padding-left:20px}
 .editor .key .btn{margin-top:12px}
-.editor .tick{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600}
-.editor .tick input{width:22px;height:22px;accent-color:var(--accent)}
 /* put aside to look at the page */
 .editor.aside{inset:auto 0 0;width:auto;background:none;box-shadow:none;pointer-events:none}
 .editor.aside .parts,.editor.aside .bottom,.editor.aside .key,.editor.aside h2,.editor.aside .top .small:last-child{display:none}

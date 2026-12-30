@@ -1,21 +1,21 @@
 // Where the editor reads and saves: the GitHub repository behind this site.
-// Saving needs a GitHub key (a fine-grained token for this one repository). It is typed in by the owner, kept only
-// in their own browser, and sent only to api.github.com. Without it nobody can change anything.
+// Saving needs a GitHub key (a fine-grained token for this one repository). It is typed in by the owner, sent only to
+// api.github.com, and never stored: every other site at unfortunatelyhuman.github.io shares this site's browser storage
+// and could read it there. Closing the editor or the tab forgets it. Without it nobody can change anything.
 const repo = 'UnfortunatelyHuman/portfolio', branch = 'main', api = `https://api.github.com/repos/${repo}`;
-const NAME = 'portfolio-key';
 
 export const canUpload = true;
-export const keyPage = `https://github.com/settings/personal-access-tokens/new?name=Portfolio+editor&description=Lets+me+edit+my+portfolio&target_name=${repo.split('/')[0]}&expires_in=366&contents=write`;
-const from = box => { try { return window[box].getItem(NAME); } catch { return null; } };      // some browsers block storage
-let key = from('sessionStorage') || from('localStorage');
+export const keyPage = `https://github.com/settings/personal-access-tokens/new?name=Portfolio+editor&description=Lets+me+edit+my+portfolio&target_name=${repo.split('/')[0]}&expires_in=90&contents=write`;
+// Another site could show this page inside its own and trick the owner into pressing Save. The editor stays shut there.
+export const framed = window.top !== window.self;
+let key = null;
 export const needsKey = () => !key;
-export function setKey(value, remember) {
-  key = value.trim();
-  try { (remember ? localStorage : sessionStorage).setItem(NAME, key); } catch {}
-}
-export function forgetKey() {
-  key = null;
-  for (const box of ['localStorage', 'sessionStorage']) try { window[box].removeItem(NAME); } catch {}
+export const forgetKey = () => { key = null; };
+export function setKey(value) {
+  value = value.trim();
+  // The older kind of key (ghp_…) opens every repository, so it is refused.
+  if (!/^github_pat_\w{20,}$/.test(value)) throw new Error('That is not the right kind of key. Use the link above to make one. It starts with github_pat_.');
+  key = value;
 }
 
 async function call(path, body, method = body ? 'POST' : 'GET', raw = false) {
@@ -23,7 +23,7 @@ async function call(path, body, method = body ? 'POST' : 'GET', raw = false) {
   try {
     r = await fetch(api + path, {
       method, cache: 'no-store', body: body && JSON.stringify(body),
-      headers: { Authorization: `Bearer ${key}`, Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }
+      headers: { ...(key && { Authorization: `Bearer ${key}` }), Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }
     });
   } catch { throw new Error('GitHub could not be reached. Check your connection and save again.'); }
   if (r.status === 401) { forgetKey(); throw new Error('GitHub no longer accepts this key. Make a new one and paste it below.'); }
@@ -34,9 +34,11 @@ async function call(path, body, method = body ? 'POST' : 'GET', raw = false) {
 
 const head = async () => (await call(`/git/ref/heads/${branch}`)).object.sha;
 
-// The newest saved version. With a key it comes straight from GitHub, because the site itself can lag by a few minutes.
+// The newest saved version, straight from GitHub, because the site itself can lag by a few minutes. The repository is
+// public, so reading works without a key too, up to GitHub's hourly limit. After that the site's own copy will do.
 export async function read() {
-  if (key) return JSON.parse(await call(`/contents/content.json?ref=${await head()}`, null, 'GET', true));
+  const hadKey = !!key;
+  try { return JSON.parse(await call(`/contents/content.json?ref=${await head()}`, null, 'GET', true)); } catch (e) { if (hadKey) throw e; }
   return (await fetch('content.json', { cache: 'no-cache' })).json();
 }
 

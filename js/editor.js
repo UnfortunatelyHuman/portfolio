@@ -53,6 +53,8 @@ function field(f, item, at) {
     file.onchange = async () => {
       if (!file.files[0]) return;
       try {
+        if (f.pic && file.files[0].size > 25e6) { say.textContent = 'That picture is over 25 MB. Choose a smaller one.'; return; }
+        if (f.pdf && await file.files[0].slice(0, 5).text() !== '%PDF-') { say.textContent = 'That file is not a PDF.'; return; }
         if (f.pdf && file.files[0].size > 8e6) { say.textContent = 'That PDF is over 8 MB. Choose a smaller one.'; return; }
         item[f.key] = f.pdf ? await dataUrl(file.files[0]) : await shrink(file.files[0], f.pic);
         if (now) { now.src = item[f.key]; now.hidden = false; }
@@ -130,10 +132,6 @@ function draw() {
     d.ontoggle = () => { if (d.open) { openPart = i; show(part.at); } };
     return d;
   }));
-  if (store.needsKey() || !store.forgetKey) return;
-  const forget = make('button', { type: 'button', className: 'small', textContent: 'Forget my GitHub key on this device' });
-  forget.onclick = () => { store.forgetKey(); forget.remove(); say.textContent = 'Forgotten. Your next save asks for a key.'; };
-  body.append(forget);
 }
 
 // ---------- saving ----------
@@ -143,7 +141,7 @@ async function save(anyway) {
   const bad = body.querySelector('input:invalid');
   if (bad) { for (let d = bad.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; bad.reportValidity(); return; }
   if (store.needsKey()) {
-    keyBox.hidden = false; say.textContent = 'One more step before your first save.'; keyBox.scrollIntoView({ block: 'nearest' }); return;
+    keyBox.hidden = false; say.textContent = 'Paste your GitHub key to save.'; keyBox.scrollIntoView({ block: 'nearest' }); return;
   }
   busy = true; saveButton.disabled = true; say.textContent = 'Saving…';
   try {
@@ -187,21 +185,23 @@ function build() {
   saveButton = make('button', { type: 'button', className: 'btn', textContent: 'Save', disabled: true, onclick: () => save() });
   keyBox = make('form', { className: 'key', hidden: true });
   if (store.keyPage) {
-    keyBox.innerHTML = `<h3>Connect your GitHub, once</h3><ol><li><a href="${store.keyPage}" target="_blank" rel="noopener">Make a key on GitHub</a>. Under “Repository access”, choose “Only select repositories” and pick <b>portfolio</b>. Then press “Generate token” and copy it.</li><li>Paste it here.</li></ol><label for="e-key">GitHub key</label><input id="e-key" type="password" autocomplete="off" required><label class="tick"><input type="checkbox" checked> Remember it on this device</label><p class="hint">The key stays in this browser and only works for your portfolio. Don’t share it.</p><button class="btn" type="submit">Connect and save</button>`;
+    keyBox.innerHTML = `<h3>Connect your GitHub</h3><ol><li><a href="${store.keyPage}" target="_blank" rel="noopener">Make a key on GitHub</a>. Under “Repository access”, choose “Only select repositories” and pick <b>portfolio</b>. Then press “Generate token” and copy it.</li><li>Paste it here.</li></ol><input class="trap" type="text" autocomplete="username" value="portfolio-editor" tabindex="-1" aria-hidden="true" readonly><label for="e-key">GitHub key</label><input id="e-key" type="password" autocomplete="current-password" spellcheck="false" required><p class="hint">This site doesn’t keep the key, so it is asked for each time you open the editor. Save it in your phone’s or browser’s password manager, and nowhere else. It stops working after 90 days.</p><button class="btn" type="submit">Connect and save</button>`;
     keyBox.onsubmit = e => {
       e.preventDefault(); const input = keyBox.querySelector('#e-key');
-      store.setKey(input.value, keyBox.querySelector('[type=checkbox]').checked); input.value = ''; keyBox.hidden = true; save();
+      try { store.setKey(input.value); } catch (x) { say.textContent = x.message; return; } finally { input.value = ''; }
+      keyBox.hidden = true; save();
     };
   }
   const look = make('button', { type: 'button', className: 'small look', textContent: 'See the page' });
   look.onclick = () => { panel.classList.toggle('aside'); const aside = panel.classList.contains('aside'); look.textContent = aside ? 'Back to editing' : 'See the page'; if (aside) jump(parts[openPart].at); dispatchEvent(new Event('resize')); };
-  const close = make('button', { type: 'button', className: 'small', textContent: 'Close', onclick: () => { history.replaceState(null, '', location.pathname + location.search); panel.hidden = true; document.documentElement.classList.remove('editing'); jump(parts[openPart].at); dispatchEvent(new Event('resize')); } });
+  const close = make('button', { type: 'button', className: 'small', textContent: 'Close', onclick: () => { store.forgetKey?.(); history.replaceState(null, '', location.pathname + location.search); panel.hidden = true; document.documentElement.classList.remove('editing'); jump(parts[openPart].at); dispatchEvent(new Event('resize')); } });
   panel = make('section', { className: 'editor' }, make('div', { className: 'top' }, make('h2', { textContent: 'Edit your portfolio' }), look, close), body, keyBox, make('div', { className: 'bottom' }, say, saveButton));
   panel.setAttribute('aria-label', 'Editor');
   document.body.append(panel);
 }
 
 export async function open() {
+  if (store.framed) return;
   if (!panel) build();
   panel.hidden = false; panel.classList.remove('aside'); panel.querySelector('.look').textContent = 'See the page';
   document.documentElement.classList.add('editing');

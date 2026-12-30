@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <title>Dhruv Patel, app and web developer</title>
 <meta name="description" content="Dhruv Patel builds apps for phones and the web, based in London, Ontario.">
-<!-- Only this site's own code may run, and it may only talk to GitHub (the editor) and Formspree (the message form). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://formspree.io; form-action https://formspree.io; object-src 'none'; base-uri 'none'">
+<!-- Only this site's own files may run or load, and it may only talk to this one GitHub repository (the editor) and one Formspree form (the message box). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com/repos/UnfortunatelyHuman/portfolio/ https://formspree.io/f/maqadnae; form-action https://formspree.io/f/maqadnae; base-uri 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="content.json" as="fetch" crossorigin>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&family=Gabarito:wght@600..900&display=swap">
+<link rel="preload" href="fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -37,14 +38,16 @@
  <form action="https://formspree.io/f/maqadnae" method="POST">
   <h2 id="write-title">Send me a message</h2>
   <input type="hidden" name="_subject" value="New portfolio message for Dhruv Patel">
-  <label for="w-name">Your name</label><input id="w-name" name="name" autocomplete="name" required>
-  <label for="w-email">Your email</label><input id="w-email" name="email" type="email" autocomplete="email" required>
-  <label for="w-message">Message</label><textarea id="w-message" name="message" rows="5" required></textarea>
+  <!-- People never see this box. Formspree throws away messages that fill it in, because only spam robots do. -->
+  <input class="trap" name="_gotcha" tabindex="-1" autocomplete="off" aria-hidden="true">
+  <label for="w-name">Your name</label><input id="w-name" name="name" autocomplete="name" maxlength="100" required>
+  <label for="w-email">Your email</label><input id="w-email" name="email" type="email" autocomplete="email" maxlength="200" required>
+  <label for="w-message">Message</label><textarea id="w-message" name="message" rows="5" maxlength="5000" required></textarea>
   <p class="said" role="status"></p>
   <div class="btns"><button class="btn" type="submit">Send message</button><button class="btn line" type="button" data-close>Close</button></div>
  </form>
 </dialog>
-<noscript><p style="padding:100px 24px">This page needs JavaScript. You can write to me at dhruv792000patel@gmail.com.</p></noscript>
+<noscript><p class="plain">This page needs JavaScript. You can write to me at dhruv792000patel@gmail.com.</p></noscript>
 <script type="module" src="js/page.js"></script>
 </body>
 </html>
